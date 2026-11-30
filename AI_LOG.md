@@ -1,0 +1,16 @@
+# AI-assisted work
+
+## 2026-11-30
+
+- Reviewed the course specification and discussed the app's three modes,
+  percentile-based distance, and choice of on-demand Top-K. The user approved
+  the interaction and distance design and confirmed on-demand computation for
+  dynamic weights and targets.
+- Downloaded and inspected the official UCDB v1.2 release. The user approved
+  generating a UTF-8 CSV from the General Characteristics and GHSL layers.
+  The processing script keeps source units so the two derived indicators can
+  be independently verified.
+
+- At the user's direction, implemented the first core mode against the prepared
+  CSV. Used average ranks for tied percentile values and added tests for
+  ranking reversals, missing features, and deterministic ties.
