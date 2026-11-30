@@ -6,19 +6,23 @@ This repository is for the **SI 507 Fall 2026 Final Project**. We are building *
 The project is currently in its early design stage. Treat the plan below as a starting point, not as finalized requirements. Prioritize a small, well-tested working system over extra features.
 
 ## Proposed scope
-- **Primary data:** European Commission's GHS Urban Centre Database (UCDB). Start by verifying the dataset, available fields, usage terms, and download process before coding against it.
-- **City features:** Possible dimensions include population, density, built-up area, green space, climate, and infrastructure, depending on verified dataset availability.
+- **Primary data:** European Commission's GHS Urban Centre Database (GHS-UCDB R2024A). Each record represents a UCDB urban centre. Verify the exact release, download package, field names, units, missing-value coverage, and reuse and attribution terms before coding against it.
+- **City features:** Use population, population density, and built-up area share from a common reference year, subject to field and coverage verification. Use the source urban centre ID as the key and show country and ID to distinguish records with the same name.
 - **Core functionality (initial target):**
-  1. Find cities similar to a selected city.
-  2. Recommend cities based on user-selected feature preferences.
-  3. Compare cities and explain their differences using actual feature values.
+  1. **Find similar cities.** Select a reference urban centre, optionally adjust feature weights, and get the K nearest other urban centres with a breakdown of their feature differences.
+  2. **Recommend by preferences.** Set target levels for selected features without choosing a reference city. Use low, medium, and high as dataset percentile targets, and show their corresponding values in the original units. Rank urban centres by how closely they match the targets.
+  3. **Compare cities.** Select two urban centres and view their same-year feature values side by side, with units and differences.
 - **Potential extension:** A city-similarity graph or "city hopping" exploration feature, only if it provides meaningful functionality.
 
 ## Technical direction
 - Use **Python** for the core application; **Streamlit** is the preferred interface.
 - Use appropriate libraries such as pandas, NumPy, and scikit-learn when helpful, but keep the core data-structure/algorithm decision explicit and explainable.
 - Model cities with meaningful object-oriented design (for example, a `City` or `CityRecommender` class), without introducing unnecessary abstraction.
-- Investigate **on-demand similarity calculation and ranking** versus **precomputed Top-K neighbors / a similarity index**. Compare their behavior, time complexity, and measured performance before choosing an approach.
+- **DS&A decision:** Compute exact Top-K results on demand. For each similarity or preference query, score all eligible candidates using the current targets and weights, then return the K lowest-distance results (or all eligible results if fewer than K). Break ties by urban centre ID.
+- **Alternative:** A precomputed Top-K neighbor table speeds up repeated city-to-city queries with fixed weights. Changing weights can bring a previously omitted city into the Top-K, and a custom preference target may have no table entry. Test the ranking reversal on a small example. Document the time complexity of both approaches, benchmark query latency under the same fixed weights, and record the table's build time and storage cost.
+- **Initial implementation:** Use a full sort to select the Top-K. Consider a size-K heap if benchmarks show a meaningful improvement while preserving the same results and tie-breaking.
+- **Provisional similarity metric:** Convert each feature value to its percentile within the dataset. Score each candidate by summing the absolute percentile gaps from the reference or target, multiplied by the respective feature weights. Smaller scores indicate closer matches. Show original values alongside ranking explanations.
+- **Weights and targets:** A weight controls how strongly a feature's gap affects the score. A target sets the level to match. In city-to-city search, the selected urban centre supplies the targets. In preference search, the user supplies them.
 - Handle missing values, normalization, feature weights, and inconsistent city identifiers explicitly. Do not label invented results or subjective rankings as data-backed findings.
 - Avoid adding LLM features, large infrastructure, or external services unless they solve a clear project need.
 
