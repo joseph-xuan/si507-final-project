@@ -30,3 +30,7 @@
 - At the user's request, exposed preference recommendations in Streamlit and
   added city swapping to comparison. The target preview uses the same quantile
   calculation as ranking so the displayed and scored targets stay aligned.
+
+- Added the requested DS&A benchmark using the UCDB CSV and the production
+  ranker. Used complete tables on smaller samples and measured a 100-reference
+  table against the full candidate pool to keep the default run practical.

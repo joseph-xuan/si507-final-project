@@ -61,11 +61,44 @@ Compute exact Top-K on demand using a full sort. For n centres and d features,
 preparing percentile lookups takes O(d n log n) time and O(nd) space. A query
 takes O(nd + n log n) time and O(nd) temporary space for scores and explanations.
 A fixed-weight precomputed alternative scans and sorts candidates for each
-reference, taking O(n²d + n² log n) time after percentile preparation and O(nK)
-space for stored IDs and scores. Reading its stored results takes O(K).
-Changing weights can promote a previously omitted city. Benchmarks on the real
-dataset are pending.
+cached reference. For m cached references, build time is O(m(nd + n log n))
+after percentile preparation and stored results use O(mKd) space, including
+feature explanations. Returning a list of K references to those results
+takes O(K). A fully populated table sets m to n.
 
 **Falsification condition:** If the returned IDs differ from the first
 min(K, eligible count) IDs obtained by independently sorting eligible cities
 by (weighted absolute percentile distance, source ID), the contract fails.
+
+### Measured trade-off
+
+Run `python3 -m script.benchmark_dsa` with the processed UCDB v1.2 CSV.
+This run used Python 3.12.3 on Linux x86-64 with one visible Intel Xeon
+E5-2686 v4 CPU. It used seeded samples (507), K=5, and equal weights
+(1, 1, 1). The same production ranker built the table and ran on-demand
+queries. Each row below compares 30 references present in the table.
+Lookup latency is the median per-reference average over 10,000 list
+copies. On-demand latency is the median over 30 individual queries.
+Measurements exclude CSV loading and Streamlit rendering. Build time
+excludes preparation of percentile lookups, which both approaches share.
+Storage is the size of the serialized result table, not process memory.
+
+| Candidates | Cached references | Shared preparation (s) | Table build (s) | Serialized bytes | On demand (ms) | Cached lookup (µs) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 500 | 500 | 0.0023 | 1.9492 | 510,435 | 4.051 | 0.110 |
+| 1,000 | 1,000 | 0.0050 | 8.3304 | 1,021,437 | 7.537 | 0.129 |
+| 11,422 | 100 | 0.0720 | 13.1365 | 137,932 | 125.209 | 0.123 |
+
+All 90 sampled fixed-weight lookups matched the live IDs, scores, and
+explanations. The full candidate pool was searched for the last row, with a
+table built for only 100 references. Its build time and size describe that
+partial table. A cache miss would require live ranking or an additional
+table build.
+
+When the density weight rose from 1 to 5, at least one newly eligible Top-K
+result was absent from the old Top-K for 29/30, 29/30, and 30/30 sampled
+references, respectively. On the full pool, reference ID 3224 had fixed
+neighbors `[5035, 1155, 3555, 2490, 6489]` and changed-weight neighbors
+`[5035, 1155, 3555, 7112, 1940]`. Rescoring the old five cannot recover
+7112 or 1940. Preference targets can also lack a reference-city table row.
+The app therefore keeps the exact on-demand ranker for both ranking modes.

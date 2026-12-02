@@ -31,3 +31,11 @@ In **Recommend by preferences**, choose one or more indicators, set a low,
 medium, or high target for each, and adjust weights if desired. The app shows
 each target in its original units and explains each match's score. Use
 **Swap cities** on the comparison page to reverse the order and signed differences.
+
+## Reproduce the DS&A benchmark
+
+With the processed CSV in place, run `python3 -m script.benchmark_dsa` from
+the repository root. It uses only the standard library and reports fixed-weight
+query latency, table build time, serialized size, and how often reweighting
+introduces a match the fixed table omitted. Add `--full-table` to build
+entries for every reference in the full dataset, which takes substantially longer.
