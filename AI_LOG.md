@@ -26,3 +26,7 @@
 - Connected city similarity and comparison in Streamlit, with a direct
   handoff from each ranked match to its comparison. Verified the handoff
   and independent city selection using Streamlit AppTest and the UCDB CSV.
+
+- At the user's request, exposed preference recommendations in Streamlit and
+  added city swapping to comparison. The target preview uses the same quantile
+  calculation as ranking so the displayed and scored targets stay aligned.

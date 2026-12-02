@@ -1,4 +1,4 @@
-"""Streamlit interface for city similarity and comparison."""
+"""Streamlit interface for the three city exploration modes."""
 
 from pathlib import Path
 
@@ -6,11 +6,12 @@ import streamlit as st
 
 from city_discovery.data import load_cities
 from city_discovery.models import FEATURES, City
-from city_discovery.recommender import CityRecommender
+from city_discovery.recommender import PREFERENCE_LEVELS, CityRecommender, SimilarCity
 
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "processed" / "urban_centres_2025.csv"
 SIMILAR = "Find similar cities"
+PREFERENCES = "Recommend by preferences"
 COMPARE = "Compare cities"
 FEATURE_LABELS = {
     "population": "Population",
@@ -55,6 +56,35 @@ def open_comparison(reference_id: int, candidate_id: int) -> None:
     st.session_state["mode"] = COMPARE
 
 
+def show_rankings(results: list[SimilarCity], k: int, reference_id: int | None = None) -> None:
+    if not results:
+        st.info("No urban centres have values for all selected indicators.")
+        return
+
+    st.caption(f"Showing {len(results)} of {k} requested matches. Lower distance means a closer match.")
+    target_label = "Target" if reference_id is None else "Reference"
+    for rank, result in enumerate(results, start=1):
+        with st.expander(f"{rank}. {result.city.label} · Distance {result.distance:.4f}"):
+            st.table([
+                {
+                    "Indicator": FEATURE_LABELS[item.feature],
+                    target_label: format_value(item.feature, item.reference_value),
+                    "Match": format_value(item.feature, item.candidate_value),
+                    "Percentile gap (points)": f"{item.percentile_gap * 100:.2f}",
+                    "Weight": item.weight,
+                    "Distance contribution": f"{item.contribution:.4f}",
+                }
+                for item in result.differences
+            ])
+            if reference_id is not None:
+                st.button(
+                    "Compare with reference city",
+                    key=f"compare_result_{result.city.urban_centre_id}",
+                    on_click=open_comparison,
+                    args=(reference_id, result.city.urban_centre_id),
+                )
+
+
 def show_similarity(cities: dict[int, City], recommender: CityRecommender) -> None:
     reference_id = select_city("Reference city", cities, "similar_reference")
     st.caption("Give an indicator more weight to prioritize it. Set its weight to zero to exclude it.")
@@ -69,31 +99,55 @@ def show_similarity(cities: dict[int, City], recommender: CityRecommender) -> No
     except ValueError as error:
         st.warning(str(error))
         return
-    if not results:
-        st.info("No other urban centres have values for all selected indicators.")
+    st.subheader(f"Closest to {cities[reference_id].label}")
+    show_rankings(results, k, reference_id)
+
+
+def show_preferences(recommender: CityRecommender) -> None:
+    selected = st.multiselect(
+        "Indicators to match", FEATURES, format_func=FEATURE_LABELS.__getitem__
+    )
+    if not selected:
+        st.info("Choose at least one indicator to see recommendations.")
         return
 
-    st.subheader(f"Closest to {cities[reference_id].label}")
-    st.caption(f"Showing {len(results)} of {k} requested matches. Lower distance means a closer match.")
-    for rank, result in enumerate(results, start=1):
-        with st.expander(f"{rank}. {result.city.label} · Distance {result.distance:.4f}"):
-            st.table([
-                {
-                    "Indicator": FEATURE_LABELS[item.feature],
-                    "Reference": format_value(item.feature, item.reference_value),
-                    "Match": format_value(item.feature, item.candidate_value),
-                    "Percentile gap (points)": f"{item.percentile_gap * 100:.2f}",
-                    "Weight": item.weight,
-                    "Distance contribution": f"{item.contribution:.4f}",
-                }
-                for item in result.differences
-            ])
-            st.button(
-                "Compare with reference city",
-                key=f"compare_result_{result.city.urban_centre_id}",
-                on_click=open_comparison,
-                args=(reference_id, result.city.urban_centre_id),
+    preferences = {}
+    weights = {}
+    for feature in selected:
+        target_column, weight_column = st.columns(2)
+        label = FEATURE_LABELS[feature]
+        level = target_column.selectbox(
+            f"{label} target", tuple(PREFERENCE_LEVELS), index=1, format_func=str.capitalize,
+            key=f"level_{feature}",
+        )
+        preferences[feature] = level
+        weights[feature] = weight_column.slider(
+            f"{label} weight", 1, 5, 1, key=f"preference_weight_{feature}"
+        )
+        try:
+            percentile, value = recommender.preference_target(feature, level)
+        except ValueError:
+            target_column.caption("No observations for this indicator.")
+        else:
+            target_column.caption(
+                f"{percentile * 100:.0f}th percentile · {format_value(feature, value)}"
             )
+
+    k = st.number_input(
+        "Number of recommendations", min_value=1, max_value=50, value=5, step=1
+    )
+    try:
+        results = recommender.recommend_by_preferences(preferences, weights, k)
+    except ValueError as error:
+        st.warning(str(error))
+        return
+    st.subheader("Closest to your targets")
+    show_rankings(results, k)
+
+
+def swap_comparison() -> None:
+    state = st.session_state
+    state["compare_left"], state["compare_right"] = state["compare_right"], state["compare_left"]
 
 
 def show_comparison(cities: dict[int, City], recommender: CityRecommender) -> None:
@@ -103,8 +157,10 @@ def show_comparison(cities: dict[int, City], recommender: CityRecommender) -> No
     with right_column:
         right_id = select_city("Right city", cities, "compare_right")
     if left_id is None or right_id is None:
+        st.info("Select both cities to see their 2025 values and differences.")
         return
 
+    st.button("Swap cities", on_click=swap_comparison, disabled=left_id == right_id)
     comparison = recommender.compare_cities(left_id, right_id)
     st.table([
         {
@@ -131,9 +187,11 @@ def main() -> None:
         st.error(f"Could not load the city data. {error}")
         st.stop()
 
-    mode = st.radio("Explore", (SIMILAR, COMPARE), horizontal=True, key="mode")
+    mode = st.radio("Explore", (SIMILAR, PREFERENCES, COMPARE), horizontal=True, key="mode")
     if mode == SIMILAR:
         show_similarity(cities, recommender)
+    elif mode == PREFERENCES:
+        show_preferences(recommender)
     else:
         show_comparison(cities, recommender)
 

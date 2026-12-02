@@ -124,17 +124,23 @@ class CityRecommender:
             if level not in PREFERENCE_LEVELS:
                 raise ValueError(f"Unknown preference level for {feature}: {level}")
         active = self._active_weights(preferences, weights)
-        targets = {}
-        for feature in active:
-            percentile = PREFERENCE_LEVELS[preferences[feature]]
-            values = self._sorted_values[feature]
-            if not values:
-                raise ValueError(f"No data for preference feature: {feature}")
-            position = percentile * (len(values) - 1)
-            lower, upper = math.floor(position), math.ceil(position)
-            value = values[lower] + (values[upper] - values[lower]) * (position - lower)
-            targets[feature] = (percentile, value)
+        targets = {feature: self.preference_target(feature, preferences[feature]) for feature in active}
         return self._rank(targets, active, k)
+
+    def preference_target(self, feature: str, level: str) -> tuple[float, float]:
+        """Return the target percentile and its interpolated value in source units."""
+        if feature not in FEATURES:
+            raise ValueError(f"Unknown preference feature: {feature}")
+        if level not in PREFERENCE_LEVELS:
+            raise ValueError(f"Unknown preference level for {feature}: {level}")
+        percentile = PREFERENCE_LEVELS[level]
+        values = self._sorted_values[feature]
+        if not values:
+            raise ValueError(f"No data for preference feature: {feature}")
+        position = percentile * (len(values) - 1)
+        lower, upper = math.floor(position), math.ceil(position)
+        value = values[lower] + (values[upper] - values[lower]) * (position - lower)
+        return percentile, value
 
     def compare_cities(self, left_id: int, right_id: int) -> CityComparison:
         """Compare original values for all three project features."""

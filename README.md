@@ -26,3 +26,8 @@ In **Find similar cities**, select a city and adjust indicator weights or
 the number of results. Expand a match to inspect its score or select
 **Compare with reference city** to open the prefilled comparison. You can
 also select both cities directly in **Compare cities**.
+
+In **Recommend by preferences**, choose one or more indicators, set a low,
+medium, or high target for each, and adjust weights if desired. The app shows
+each target in its original units and explains each match's score. Use
+**Swap cities** on the comparison page to reverse the order and signed differences.

@@ -1,9 +1,10 @@
 # Global City Discovery
 
-The Streamlit interface exposes similarity search and comparison. A ranked
-match can open the comparison with the reference and match preselected.
-Built-up share is displayed as a percentage and its difference in percentage
-points. Preference recommendation is available through the Python interface.
+The Streamlit interface exposes similarity search, preference recommendation,
+and comparison. A similarity match can open comparison with both cities
+preselected. The comparison page also supports independent selection and
+swapping sides. Built-up share is displayed as a percentage and its difference
+in percentage points. Preference targets are shown in their original units.
 
 ## Implemented interaction: find similar urban centres
 
