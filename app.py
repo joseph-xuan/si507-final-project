@@ -1,0 +1,142 @@
+"""Streamlit interface for city similarity and comparison."""
+
+from pathlib import Path
+
+import streamlit as st
+
+from city_discovery.data import load_cities
+from city_discovery.models import FEATURES, City
+from city_discovery.recommender import CityRecommender
+
+
+DATA_PATH = Path(__file__).resolve().parent / "data" / "processed" / "urban_centres_2025.csv"
+SIMILAR = "Find similar cities"
+COMPARE = "Compare cities"
+FEATURE_LABELS = {
+    "population": "Population",
+    "population_density_per_km2": "Population density",
+    "built_up_share": "Built-up area share",
+}
+
+
+@st.cache_resource
+def load_catalog(path: Path, modified_ns: int) -> tuple[dict[int, City], CityRecommender]:
+    """Reuse the catalog and percentile lookups until the CSV changes."""
+    cities = sorted(load_cities(path), key=lambda city: city.label.casefold())
+    return {city.urban_centre_id: city for city in cities}, CityRecommender(cities)
+
+
+def select_city(label: str, cities: dict[int, City], key: str) -> int | None:
+    return st.selectbox(
+        label,
+        list(cities),
+        index=None,
+        format_func=lambda city_id: cities[city_id].label,
+        placeholder="Search by name, country, or UCDB ID",
+        key=key,
+    )
+
+
+def format_value(feature: str, value: float | None, difference: bool = False) -> str:
+    """Format raw indicators in their display units."""
+    if value is None:
+        return "Missing"
+    sign = "+" if difference and value else ""
+    if feature == "built_up_share":
+        unit = " pp" if difference else "%"
+        return f"{value * 100:{sign},.2f}{unit}"
+    unit = " people/km²" if feature == "population_density_per_km2" else " people"
+    return f"{value:{sign},.2f}{unit}"
+
+
+def open_comparison(reference_id: int, candidate_id: int) -> None:
+    st.session_state["compare_left"] = reference_id
+    st.session_state["compare_right"] = candidate_id
+    st.session_state["mode"] = COMPARE
+
+
+def show_similarity(cities: dict[int, City], recommender: CityRecommender) -> None:
+    reference_id = select_city("Reference city", cities, "similar_reference")
+    st.caption("Give an indicator more weight to prioritize it. Set its weight to zero to exclude it.")
+    weights = {}
+    for column, feature in zip(st.columns(len(FEATURES)), FEATURES):
+        weights[feature] = column.slider(FEATURE_LABELS[feature], 0, 5, 1, key=f"weight_{feature}")
+    k = st.number_input("Number of results", min_value=1, max_value=50, value=5, step=1)
+    if reference_id is None:
+        return
+    try:
+        results = recommender.similar_cities(reference_id, weights, k)
+    except ValueError as error:
+        st.warning(str(error))
+        return
+    if not results:
+        st.info("No other urban centres have values for all selected indicators.")
+        return
+
+    st.subheader(f"Closest to {cities[reference_id].label}")
+    st.caption(f"Showing {len(results)} of {k} requested matches. Lower distance means a closer match.")
+    for rank, result in enumerate(results, start=1):
+        with st.expander(f"{rank}. {result.city.label} · Distance {result.distance:.4f}"):
+            st.table([
+                {
+                    "Indicator": FEATURE_LABELS[item.feature],
+                    "Reference": format_value(item.feature, item.reference_value),
+                    "Match": format_value(item.feature, item.candidate_value),
+                    "Percentile gap (points)": f"{item.percentile_gap * 100:.2f}",
+                    "Weight": item.weight,
+                    "Distance contribution": f"{item.contribution:.4f}",
+                }
+                for item in result.differences
+            ])
+            st.button(
+                "Compare with reference city",
+                key=f"compare_result_{result.city.urban_centre_id}",
+                on_click=open_comparison,
+                args=(reference_id, result.city.urban_centre_id),
+            )
+
+
+def show_comparison(cities: dict[int, City], recommender: CityRecommender) -> None:
+    left_column, right_column = st.columns(2)
+    with left_column:
+        left_id = select_city("Left city", cities, "compare_left")
+    with right_column:
+        right_id = select_city("Right city", cities, "compare_right")
+    if left_id is None or right_id is None:
+        return
+
+    comparison = recommender.compare_cities(left_id, right_id)
+    st.table([
+        {
+            "Indicator": FEATURE_LABELS[item.feature],
+            f"Left · {comparison.left.label}": format_value(item.feature, item.left_value),
+            f"Right · {comparison.right.label}": format_value(item.feature, item.right_value),
+            "Difference (right − left)": format_value(item.feature, item.difference, difference=True),
+        }
+        for item in comparison.features
+    ])
+    st.caption("pp = percentage points.")
+
+
+def main() -> None:
+    st.set_page_config(page_title="Global City Discovery", layout="wide")
+    st.title("Global City Discovery")
+    st.caption("2025 urban centres · European Commission Joint Research Centre (GHS-UCDB)")
+    try:
+        cities, recommender = load_catalog(DATA_PATH, DATA_PATH.stat().st_mtime_ns)
+    except FileNotFoundError:
+        st.error("City data is missing. Follow the data preparation steps in README.md.")
+        st.stop()
+    except (OSError, ValueError) as error:
+        st.error(f"Could not load the city data. {error}")
+        st.stop()
+
+    mode = st.radio("Explore", (SIMILAR, COMPARE), horizontal=True, key="mode")
+    if mode == SIMILAR:
+        show_similarity(cities, recommender)
+    else:
+        show_comparison(cities, recommender)
+
+
+if __name__ == "__main__":
+    main()

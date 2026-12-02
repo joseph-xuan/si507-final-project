@@ -1,5 +1,10 @@
 # Global City Discovery
 
+The Streamlit interface exposes similarity search and comparison. A ranked
+match can open the comparison with the reference and match preselected.
+Built-up share is displayed as a percentage and its difference in percentage
+points. Preference recommendation is available through the Python interface.
+
 ## Implemented interaction: find similar urban centres
 
 The input is a UCDB urban centre ID, optional feature weights, and a positive
