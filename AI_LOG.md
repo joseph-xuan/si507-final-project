@@ -14,3 +14,9 @@
 - At the user's direction, implemented the first core mode against the prepared
   CSV. Used average ranks for tied percentile values and added tests for
   ranking reversals, missing features, and deterministic ties.
+
+## 2026-12-01
+
+- Implemented the requested preference recommendations and city comparisons.
+  Reused the similarity ranking for preference queries. Selected percentile
+  targets of 25, 50, and 75 to give each preference level a concrete meaning.
