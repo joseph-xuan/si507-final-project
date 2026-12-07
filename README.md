@@ -2,6 +2,9 @@ This is my final project repository
 
 ## Prepare the city data
 
+The repository includes the processed CSV, so you can run the app after
+cloning. To regenerate the CSV from the official source, follow these steps.
+
 1. Run `python3 script/download_ucdb.py`.
 2. Extract the ZIP into `data/raw/GHS_UCDB_GLOBE_R2024A_V1_2/`.
 3. Run `python3 script/process_ucdb.py` to generate `data/processed/urban_centres_2025.csv`.
