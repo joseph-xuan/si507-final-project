@@ -48,6 +48,32 @@ class ProcessUcdbTest(unittest.TestCase):
             process(self.source, self.output)
         self.assertFalse(self.output.exists())
 
+    def test_repairs_known_country_label_encoding(self):
+        country_names = [
+            (" CuraÃ§ao ", "Curaçao"),
+            ("CÃ´te d'Ivoire", "Côte d'Ivoire"),
+            ("MÃ©xico", "México"),
+            ("RÃ©union", "Réunion"),
+            ("SÃ£o TomÃ© and PrÃ\u00adncipe", "São Tomé and Príncipe"),
+            ("México", "México"),
+            ("Brasil", "Brasil"),
+        ]
+        self.db.executemany(
+            f"INSERT INTO {GENERAL} VALUES (?, 'Unknown', ?, 1000, 2)",
+            [(city_id, country) for city_id, (country, _) in enumerate(country_names, start=3)],
+        )
+        self.db.executemany(
+            f"INSERT INTO {GHSL} VALUES (?, 100)",
+            [(city_id,) for city_id in range(3, 3 + len(country_names))],
+        )
+        self.db.commit()
+
+        process(self.source, self.output)
+
+        with self.output.open(encoding="utf-8", newline="") as stream:
+            countries = [row["country"] for row in csv.DictReader(stream)]
+        self.assertEqual(countries[2:], [expected for _, expected in country_names])
+
     def test_rejects_incomplete_join(self):
         self.db.execute(f"UPDATE {GHSL} SET ID_UC_G0 = 3 WHERE ID_UC_G0 = 2")
         self.db.commit()

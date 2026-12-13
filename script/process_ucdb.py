@@ -15,6 +15,16 @@ SOURCE = (
 OUTPUT = DATA / "processed" / "urban_centres_2025.csv"
 GENERAL = "GHSL_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
 GHSL = "GHSL_UCDB_THEME_GHSL_GLOBE_R2024A"
+
+# These UCDB country labels contain UTF-8 bytes misread as Latin-1.
+COUNTRY_NAME_CORRECTIONS = {
+    "CuraÃ§ao": "Curaçao",
+    "CÃ´te d'Ivoire": "Côte d'Ivoire",
+    "MÃ©xico": "México",
+    "RÃ©union": "Réunion",
+    "SÃ£o TomÃ© and PrÃ\u00adncipe": "São Tomé and Príncipe",
+}
+
 HEADER = (
     "urban_centre_id",
     "name",
@@ -76,6 +86,7 @@ def process(source: Path, output: Path) -> None:
             for city_id, name, country, population, area, built_up in rows:
                 name = (name or "").strip()
                 country = (country or "").strip()
+                country = COUNTRY_NAME_CORRECTIONS.get(country, country)
                 issues["name"] += not name
                 issues["country"] += not country
                 population_ok = nonnegative(population)

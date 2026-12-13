@@ -34,3 +34,22 @@
 - Added the requested DS&A benchmark using the UCDB CSV and the production
   ranker. Used complete tables on smaller samples and measured a 100-reference
   table against the full candidate pool to keep the default run practical.
+
+## 2026-12-13
+
+- Asked Codex to review the final deliverables and compare them with the
+  repository. The review found that running `pytest` directly in a fresh
+  clone failed during imports. Asked Codex to fix it and document the
+  workflow. Kept a small pytest configuration and added the test dependency
+  so the grader can run `pytest` directly. Updated the README with the
+  Python version and setup, test, and launch commands.
+- Asked Codex to run Streamlit locally, then tried all three modes manually.
+  Noticed a garbled country label and asked Codex to check the other labels.
+  Kept exact corrections for the five affected names in both the checked-in
+  CSV and its generator so future exports retain the corrections.
+- Asked Codex to add a test for the falsification condition. Kept a small
+  fixture with hand-calculated expected IDs so the test checks the complete
+  ranking independently of the ranker. Retained the Puerto Montt benchmark
+  example to demonstrate why changing weights requires a fresh search.
+- Asked Codex to document the validated city data constraints, publish the
+  changes, and repeat the setup and verification from a fresh GitHub clone.

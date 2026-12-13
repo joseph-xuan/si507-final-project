@@ -3,3 +3,4 @@
 /data/processed/*
 !/data/processed/urban_centres_2025.csv
 __pycache__/
+/.venv/

@@ -48,7 +48,8 @@ It uses population in people, urban centre area in km², and built-up surface
 in m². Density is population divided by area in km². Built-up share is built-up
 surface divided by urban centre area converted to m². Blank numeric cells
 represent missing or invalid data. Names can be blank or shared across records.
-Each source ID must be unique.
+The export trims surrounding whitespace and corrects five known country
+labels with misdecoded accents. Each source ID must be unique.
 
 Per feature, sort the nonmissing values, assign the mean zero-based index to
 equal values, and divide by the number of values minus one. A lone value
@@ -69,6 +70,9 @@ takes O(K). A fully populated table sets m to n.
 **Falsification condition:** If the returned IDs differ from the first
 min(K, eligible count) IDs obtained by independently sorting eligible cities
 by (weighted absolute percentile distance, source ID), the contract fails.
+
+Run `pytest -q tests/test_similarity.py -k top_k_matches_hand_calculated_ranking`
+to check the complete returned ID order against a hand-calculated ranking.
 
 ### Measured trade-off
 
@@ -97,7 +101,7 @@ table build.
 
 When the density weight rose from 1 to 5, at least one newly eligible Top-K
 result was absent from the old Top-K for 29/30, 29/30, and 30/30 sampled
-references, respectively. On the full pool, reference ID 3224 had fixed
+references, respectively. On the full pool, Puerto Montt (ID 3224) had fixed
 neighbors `[5035, 1155, 3555, 2490, 6489]` and changed-weight neighbors
 `[5035, 1155, 3555, 7112, 1940]`. Rescoring the old five cannot recover
 7112 or 1940. Preference targets can also lack a reference-city table row.

@@ -13,6 +13,28 @@ def city(city_id, population, density):
     return City(city_id, "Same name", "Country", population, None, None, density, None)
 
 
+@pytest.mark.parametrize("k, expected_ids", [(3, [17, 40, 3]), (6, [17, 40, 3, 9])])
+def test_top_k_matches_hand_calculated_ranking(k, expected_ids):
+    model = CityRecommender([
+        city(9, 50, 40),
+        city(40, 20, 10),
+        city(50, 30, 30),
+        city(3, 10, 20),
+        city(17, 40, 50),
+        city(1, None, None),
+    ])
+
+    # Values 10, 20, 30, 40, and 50 map to percentiles 0, .25, .5, .75, and 1.
+    # The reference is at (.5, .5). With weights (2, 1), IDs 17 and 40
+    # each score 2 * .25 + .5 = 1, and IDs 3 and 9 each score
+    # 2 * .5 + .25 = 1.25. ID breaks both ties. ID 1 lacks both features.
+    results = model.similar_cities(
+        50, {"population": 2, "population_density_per_km2": 1}, k=k
+    )
+
+    assert [result.city.urban_centre_id for result in results] == expected_ids
+
+
 def test_weights_reverse_top_result_and_explain_distance():
     model = CityRecommender([city(1, 10, 10), city(2, 10, 20), city(3, 20, 10)])
     for weights, expected_id, expected_gap in (

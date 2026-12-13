@@ -8,7 +8,13 @@ FEATURES = ("population", "population_density_per_km2", "built_up_share")
 
 @dataclass(frozen=True)
 class City:
-    """A 2025 UCDB urban centre with original values and optional metrics."""
+    """A 2025 UCDB urban centre and its measured and derived values.
+
+    In a validated catalog, the integer source ID is unique. Names and
+    countries may be empty. Missing numeric values are represented by None.
+    Numeric values that are present are finite and nonnegative, area in km²
+    is positive, and built-up share is a fraction from 0 through 1.
+    """
 
     urban_centre_id: int
     name: str
