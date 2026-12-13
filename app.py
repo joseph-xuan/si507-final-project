@@ -4,6 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from app_theme import PAGE_CSS, hero_html
 from city_discovery.data import load_cities
 from city_discovery.models import FEATURES, City
 from city_discovery.recommender import PREFERENCE_LEVELS, CityRecommender, SimilarCity
@@ -17,6 +18,11 @@ FEATURE_LABELS = {
     "population": "Population",
     "population_density_per_km2": "Population density",
     "built_up_share": "Built-up area share",
+}
+MODE_HINTS = {
+    SIMILAR: "Pick a reference urban centre and find the closest matches across the selected indicators.",
+    PREFERENCES: "No reference city needed: set low, medium, or high targets and rank every urban centre against them.",
+    COMPARE: "Put two urban centres side by side with their 2025 values and differences.",
 }
 
 
@@ -48,6 +54,21 @@ def format_value(feature: str, value: float | None, difference: bool = False) ->
         return f"{value * 100:{sign},.2f}{unit}"
     unit = " people/km²" if feature == "population_density_per_km2" else " people"
     return f"{value:{sign},.2f}{unit}"
+
+
+def format_compact(feature: str, value: float | None) -> str:
+    """Short headline form of a value; the tables keep full precision."""
+    if value is None:
+        return "Missing"
+    if feature == "built_up_share":
+        return f"{value * 100:.1f}%"
+    if feature == "population_density_per_km2":
+        return f"{value:,.0f} /km²"
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:.1f}M"
+    if value >= 1_000:
+        return f"{value / 1_000:.1f}K"
+    return f"{value:,.0f}"
 
 
 def open_comparison(reference_id: int, candidate_id: int) -> None:
@@ -162,6 +183,16 @@ def show_comparison(cities: dict[int, City], recommender: CityRecommender) -> No
 
     st.button("Swap cities", on_click=swap_comparison, disabled=left_id == right_id)
     comparison = recommender.compare_cities(left_id, right_id)
+    st.caption(f"Headline values for {comparison.right.label}; change shown relative to {comparison.left.label}.")
+    for column, item in zip(st.columns(len(comparison.features)), comparison.features):
+        column.metric(
+            FEATURE_LABELS[item.feature],
+            format_compact(item.feature, item.right_value),
+            delta=None if item.difference is None
+            else f"{format_value(item.feature, item.difference, difference=True)} vs left",
+            delta_color="off",
+            help=f"Full value: {format_value(item.feature, item.right_value)}",
+        )
     st.table([
         {
             "Indicator": FEATURE_LABELS[item.feature],
@@ -175,9 +206,17 @@ def show_comparison(cities: dict[int, City], recommender: CityRecommender) -> No
 
 
 def main() -> None:
-    st.set_page_config(page_title="Global City Discovery", layout="wide")
-    st.title("Global City Discovery")
-    st.caption("2025 urban centres · European Commission Joint Research Centre (GHS-UCDB)")
+    st.set_page_config(page_title="Global City Discovery", page_icon="🌆", layout="wide")
+    st.markdown(PAGE_CSS, unsafe_allow_html=True)
+    st.markdown(
+        hero_html(
+            "Global City Discovery",
+            "From the Bund to Broadway",
+            "Explore, compare, and find look-alike urban centres worldwide "
+            "by population, density, and built-up area.",
+        ),
+        unsafe_allow_html=True,
+    )
     try:
         cities, recommender = load_catalog(DATA_PATH, DATA_PATH.stat().st_mtime_ns)
     except FileNotFoundError:
@@ -187,13 +226,24 @@ def main() -> None:
         st.error(f"Could not load the city data. {error}")
         st.stop()
 
-    mode = st.radio("Explore", (SIMILAR, PREFERENCES, COMPARE), horizontal=True, key="mode")
+    mode = st.radio(
+        "Explore", (SIMILAR, PREFERENCES, COMPARE), horizontal=True, key="mode",
+        label_visibility="collapsed",
+    )
+    st.markdown(f'<p class="gcd-mode-hint">{MODE_HINTS[mode]}</p>', unsafe_allow_html=True)
     if mode == SIMILAR:
         show_similarity(cities, recommender)
     elif mode == PREFERENCES:
         show_preferences(recommender)
     else:
         show_comparison(cities, recommender)
+
+    st.markdown(
+        '<div class="gcd-footer">Data: GHS Urban Centre Database (GHS-UCDB R2024A), '
+        "European Commission Joint Research Centre · 2025 epoch. "
+        "Skyline illustration is decorative and not drawn from the data.</div>",
+        unsafe_allow_html=True,
+    )
 
 
 if __name__ == "__main__":

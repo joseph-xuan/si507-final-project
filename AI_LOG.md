@@ -53,3 +53,12 @@
   example to demonstrate why changing weights requires a fresh search.
 - Asked Codex to document the validated city data constraints, publish the
   changes, and repeat the setup and verification from a fresh GitHub clone.
+- Asked Claude Code to restyle the Streamlit front end around the project's
+  city theme, after tagging the previous version as `v0.1-pre-ui-theme`.
+  Accepted an original hand-drawn SVG skyline (Shanghai's Pudong on the left,
+  Manhattan on the right) as a decorative banner instead of a photograph, to
+  avoid image licensing questions, plus a light theme,
+  pill-style mode selector, compact headline metrics in compare mode, and a
+  data attribution footer. Styling lives in `app_theme.py`; ranking and data
+  code are unchanged and all tests still pass. The footer states that the
+  skyline is decorative and not drawn from the data.
